@@ -272,6 +272,7 @@
 
   .partner-btn.center-btn {
     grid-column: span 2;
+    order: 3;
   }
 }
 
@@ -285,6 +286,7 @@
   }
   .partner-btn.center-btn {
     grid-column: span 1;
+    order: 0;
   }
 }
 

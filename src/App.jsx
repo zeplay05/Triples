@@ -468,7 +468,7 @@ export default function App() {
           <footer className="site-footer">
             <span className="footer-group">
               <span className="footer-prefix">DESIGN BY</span>
-              <span className="footer-author">TRYZ AESPA</span>
+              <span className="footer-author">TRY KINGPERFECT</span>
             </span>
             <span className="footer-group">
               <span className="footer-prefix">POWERED BY</span>
@@ -692,7 +692,7 @@ export default function App() {
             <footer className="site-footer">
             <span className="footer-group">
               <span className="footer-prefix">DESIGN BY</span>
-              <span className="footer-author">DEVV KODOMO</span>
+              <span className="footer-author">TRY KINGPERFECT</span>
             </span>
             <span className="footer-group">
               <span className="footer-prefix">POWERED BY</span>
