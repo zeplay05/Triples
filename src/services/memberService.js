@@ -31,6 +31,19 @@ export const ALL_ROSTER_KEYS = [
 ]
 
 const STORAGE_KEY = 'triples_roster_data'
+export const MUSIC_SETTINGS_KEY = 'site_music_settings'
+
+function applyMusicSettingsFromCloud(settingsArray) {
+  if (typeof window === 'undefined' || !Array.isArray(settingsArray) || settingsArray.length === 0) return
+  const cfg = settingsArray[0]
+  if (!cfg || typeof cfg !== 'object') return
+  try {
+    if (cfg.url !== undefined) localStorage.setItem('triples_music_url', String(cfg.url))
+    if (cfg.volume !== undefined && !isNaN(Number(cfg.volume))) localStorage.setItem('triples_music_volume', String(cfg.volume))
+    if (cfg.layout) localStorage.setItem('triples_music_layout', String(cfg.layout))
+    window.dispatchEvent(new Event('triples_music_updated'))
+  } catch (e) {}
+}
 
 // ดึงข้อมูลตั้งต้นจาก members.json
 const baseDefault = defaultData?.data && typeof defaultData.data === 'object' && !Array.isArray(defaultData.data)
@@ -124,6 +137,9 @@ function setupSupabaseRealtime(supabase) {
               ...memoryDB,
               [key]: members,
             }
+            if (key === MUSIC_SETTINGS_KEY) {
+              applyMusicSettingsFromCloud(members)
+            }
             notifyListeners()
           }
         }
@@ -154,6 +170,9 @@ export async function fetchAllMembers() {
           }
         })
         memoryDB = cloudData
+        if (Array.isArray(cloudData[MUSIC_SETTINGS_KEY])) {
+          applyMusicSettingsFromCloud(cloudData[MUSIC_SETTINGS_KEY])
+        }
         notifyListeners()
 
         // บันทึกลง LocalStorage ไว้เป็นแคชสำรอง
@@ -238,6 +257,23 @@ export async function saveAllMembers(newData) {
         members: memoryDB[k] || [],
         updated_at: new Date().toISOString(),
       }))
+      if (Array.isArray(memoryDB[MUSIC_SETTINGS_KEY]) && memoryDB[MUSIC_SETTINGS_KEY].length > 0) {
+        rows.push({
+          group_key: MUSIC_SETTINGS_KEY,
+          members: memoryDB[MUSIC_SETTINGS_KEY],
+          updated_at: new Date().toISOString(),
+        })
+      } else if (typeof window !== 'undefined' && localStorage.getItem('triples_music_url') !== null) {
+        rows.push({
+          group_key: MUSIC_SETTINGS_KEY,
+          members: [{
+            url: localStorage.getItem('triples_music_url') || '',
+            volume: Number(localStorage.getItem('triples_music_volume') || 50),
+            layout: localStorage.getItem('triples_music_layout') || 'COMPACT',
+          }],
+          updated_at: new Date().toISOString(),
+        })
+      }
       await supabase.from('triples_roster').upsert(rows, { onConflict: 'group_key' })
     } catch (e) {
       console.error('Supabase saveAllMembers error:', e)
@@ -278,6 +314,44 @@ export async function saveRosterMembers(rosterId, memberList) {
   }
 
   return await saveAllMembers(updated)
+}
+
+// บันทึกการตั้งค่าเพลงขึ้น LocalStorage และ Supabase Cloud (เพื่อให้ทุกอุปกรณ์เล่นเพลงเดียวกัน)
+export async function saveMusicSettings({ url, volume, layout }) {
+  const payload = {
+    url: (url || '').trim(),
+    volume: Number.isFinite(Number(volume)) ? Number(volume) : 50,
+    layout: layout || 'COMPACT',
+  }
+
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('triples_music_url', payload.url)
+      localStorage.setItem('triples_music_volume', String(payload.volume))
+      localStorage.setItem('triples_music_layout', payload.layout)
+      window.dispatchEvent(new Event('triples_music_updated'))
+    }
+  } catch (e) {}
+
+  memoryDB = {
+    ...memoryDB,
+    [MUSIC_SETTINGS_KEY]: [payload],
+  }
+
+  const supabase = getSupabase()
+  if (supabase) {
+    try {
+      await supabase.from('triples_roster').upsert({
+        group_key: MUSIC_SETTINGS_KEY,
+        members: [payload],
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'group_key' })
+    } catch (e) {
+      console.error('Supabase saveMusicSettings error:', e)
+    }
+  }
+
+  return true
 }
 
 // อัปเดตรูปโปรไฟล์ของสมาชิกรายบุคคล

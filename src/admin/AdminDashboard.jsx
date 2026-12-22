@@ -4,6 +4,7 @@ import {
   getAllMembers,
   saveRosterMembers,
   saveAllMembers,
+  saveMusicSettings,
   subscribeToRosterChanges,
   fetchAllMembers,
 } from '../services/memberService';
@@ -595,13 +596,14 @@ export default function AdminDashboard({ onLogout, onGoToLiveSite }) {
     e.target.value = ''; // รีเซ็ตเพื่อให้สามารถเลือกไฟล์เดิมซ้ำได้
   };
 
-  // Music Save
-  const handleSaveMusic = () => {
+  // Music Save (Local + Supabase Cloud)
+  const handleSaveMusic = async () => {
     const cleanUrl = (musicUrl || '').trim();
-    localStorage.setItem('triples_music_url', cleanUrl);
-    localStorage.setItem('triples_music_volume', String(musicVolume));
-    localStorage.setItem('triples_music_layout', musicLayout);
-    window.dispatchEvent(new Event('triples_music_updated'));
+    await saveMusicSettings({
+      url: cleanUrl,
+      volume: musicVolume,
+      layout: musicLayout,
+    });
     setMusicSaved(true);
     setTimeout(() => setMusicSaved(false), 3000);
   };
